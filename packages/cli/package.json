@@ -1,0 +1,32 @@
+{
+  "name": "@skynet/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "skynet": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.218",
+    "@hono/node-server": "^2.0.11",
+    "@skynet/shared": "workspace:*",
+    "commander": "^15.0.0",
+    "hono": "^4.12.31",
+    "open": "^10.2.0",
+    "picocolors": "^1.1.1",
+    "ws": "^8.18.0",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.0",
+    "@types/ws": "^8.18.0",
+    "tsx": "^4.23.1",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.10"
+  }
+}
