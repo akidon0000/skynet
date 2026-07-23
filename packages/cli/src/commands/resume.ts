@@ -1,9 +1,9 @@
-import { resolve } from "node:path";
 import pc from "picocolors";
 import { WorkflowRunner } from "../engine/runner.js";
 import { loadEvents, loadState } from "../engine/store.js";
 import { terminalHumanGate } from "../human-gate.js";
 import { reportEvent } from "../reporter.js";
+import { resolveCwd } from "./run.js";
 
 export async function resumeCommand(runId: string, opts: { cwd?: string }): Promise<void> {
   const state = loadState(runId);
@@ -17,7 +17,7 @@ export async function resumeCommand(runId: string, opts: { cwd?: string }): Prom
   process.on("SIGINT", () => abortController.abort());
 
   const runner = new WorkflowRunner(state, {
-    cwd: resolve(opts.cwd ?? process.cwd()),
+    cwd: resolveCwd(opts.cwd),
     humanGate: terminalHumanGate,
     onEvent: reportEvent,
     abortSignal: abortController.signal,
