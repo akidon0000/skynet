@@ -82,6 +82,10 @@ export async function executeAgentNode(
       systemPrompt: node.systemPrompt,
       maxTurns: node.maxTurns ?? ctx.defaults.maxTurns,
       cwd: ctx.cwd,
+      // `tools` restricts the base tool set; `allowedTools` alone only
+      // auto-approves and would leave every other tool usable under
+      // bypassPermissions.
+      tools: node.allowedTools ?? ctx.defaults.allowedTools,
       allowedTools: node.allowedTools ?? ctx.defaults.allowedTools,
       permissionMode: "bypassPermissions",
       allowDangerouslySkipPermissions: true,
