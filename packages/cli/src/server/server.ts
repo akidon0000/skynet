@@ -76,7 +76,7 @@ export function startServer(port: number): Promise<{ url: string; close: () => v
     });
   });
 
-  return new Promise((resolvePromise) => {
+  return new Promise((resolvePromise, rejectPromise) => {
     const server = serve({ fetch: app.fetch, port }, () => {
       const url = `http://localhost:${port}`;
       resolvePromise({
@@ -89,7 +89,23 @@ export function startServer(port: number): Promise<{ url: string; close: () => v
       });
     });
 
+    server.on("error", (error: NodeJS.ErrnoException) => {
+      watcher.stop();
+      if (error.code === "EADDRINUSE") {
+        rejectPromise(
+          new Error(
+            `ポート ${port} は使用中です。既に skynet ui が起動していないか確認するか、--port で別のポートを指定してください`,
+          ),
+        );
+      } else {
+        rejectPromise(error);
+      }
+    });
+
     const wss = new WebSocketServer({ server: server as import("node:http").Server, path: "/ws" });
+    // ws re-emits listen errors on itself; the http server handler above
+    // already rejects with a readable message, so just prevent the throw.
+    wss.on("error", () => {});
     wss.on("connection", (socket) => {
       let subscribedRunId: string | undefined;
       socket.on("message", (data) => {
