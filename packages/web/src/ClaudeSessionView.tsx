@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ClaudeEntry, ClaudeSessionDetail } from "@skynet/shared";
 import { fmtCost, fmtTokens, shortModel } from "./format.js";
 
-function Entry({ entry }: { entry: ClaudeEntry }) {
+export function ClaudeEntryRow({ entry }: { entry: ClaudeEntry }) {
   const side = entry.sidechain ? " sk-ce-side" : "";
   switch (entry.kind) {
     case "user":
@@ -74,7 +74,7 @@ export function ClaudeSessionView({ detail }: { detail: ClaudeSessionDetail }) {
           </div>
         )}
         {detail.entries.map((entry) => (
-          <Entry key={entry.seq} entry={entry} />
+          <ClaudeEntryRow key={entry.seq} entry={entry} />
         ))}
       </div>
     </div>

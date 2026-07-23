@@ -162,6 +162,25 @@ body {
   flex: 1;
   min-width: 0;
   background: var(--bg);
+  position: relative;
+}
+
+.sk-viewtoggle {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  padding: 2px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.sk-viewtoggle .sk-tab {
+  flex: none;
+  padding: 4px 10px;
 }
 
 .sk-panel {
@@ -495,4 +514,80 @@ body {
 .sk-ce-side {
   margin-left: 24px;
   opacity: 0.75;
+}
+
+/* --- Claude session turn graph --- */
+.sk-claude-graph {
+  display: flex;
+  height: 100%;
+}
+
+.sk-claude-graph-canvas {
+  flex: 1;
+  min-width: 0;
+}
+
+.sk-cnode {
+  min-width: 250px;
+  max-width: 280px;
+}
+
+.sk-cnode-tools {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--dim);
+  font-family: ui-monospace, "SF Mono", monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sk-cagent {
+  min-width: 130px;
+  border-style: dashed;
+  opacity: 0.85;
+}
+
+/* --- process graph step nodes --- */
+.sk-snode {
+  min-width: 240px;
+  max-width: 280px;
+  padding: 8px 12px;
+}
+
+.sk-snode-label {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+.sk-snode-thinking .sk-snode-label {
+  color: var(--dim);
+  font-style: italic;
+}
+
+.sk-snode-agent {
+  border-style: dashed;
+}
+
+.sk-snode-agent .sk-snode-label {
+  color: var(--amber);
+}
+
+/* --- workspace map file nodes --- */
+.sk-fnode {
+  min-width: 170px;
+  max-width: 240px;
+  padding: 8px 12px;
+}
+
+.sk-dnode {
+  color: var(--dim);
+  font-size: 11px;
+  font-family: ui-monospace, "SF Mono", monospace;
+  letter-spacing: 0.3px;
 }

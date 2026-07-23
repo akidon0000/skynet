@@ -4,9 +4,12 @@ import { useClaudeSession, useClaudeSessions, useRun, useRuns, useServerInfo } f
 import { WorkflowGraph } from "./WorkflowGraph.js";
 import { NodePanel } from "./NodePanel.js";
 import { ClaudeSessionView } from "./ClaudeSessionView.js";
+import { ClaudeProcessGraph } from "./ClaudeProcessGraph.js";
+import { ClaudeWorkspaceMap } from "./ClaudeWorkspaceMap.js";
 import { fmtCost, fmtTokens, shortPath, timeAgo } from "./format.js";
 
 type View = "claude" | "runs";
+type ClaudeMode = "process" | "map" | "feed";
 
 function elapsed(from: string, to: string): string {
   const ms = new Date(to).getTime() - new Date(from).getTime();
@@ -83,6 +86,7 @@ export function App() {
 
   const sessions = useClaudeSessions();
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [claudeMode, setClaudeMode] = useState<ClaudeMode>("process");
   const claude = useClaudeSession(view === "claude" ? selectedSessionId : null);
 
   useEffect(() => {
@@ -206,7 +210,31 @@ export function App() {
             ))}
           {view === "claude" &&
             (claude.detail ? (
-              <ClaudeSessionView detail={claude.detail} />
+              <>
+                <div className="sk-viewtoggle">
+                  <button
+                    className={`sk-tab${claudeMode === "process" ? " sk-tab-active" : ""}`}
+                    onClick={() => setClaudeMode("process")}
+                  >
+                    プロセス
+                  </button>
+                  <button
+                    className={`sk-tab${claudeMode === "map" ? " sk-tab-active" : ""}`}
+                    onClick={() => setClaudeMode("map")}
+                  >
+                    マップ
+                  </button>
+                  <button
+                    className={`sk-tab${claudeMode === "feed" ? " sk-tab-active" : ""}`}
+                    onClick={() => setClaudeMode("feed")}
+                  >
+                    フィード
+                  </button>
+                </div>
+                {claudeMode === "process" && <ClaudeProcessGraph detail={claude.detail} />}
+                {claudeMode === "map" && <ClaudeWorkspaceMap detail={claude.detail} />}
+                {claudeMode === "feed" && <ClaudeSessionView detail={claude.detail} />}
+              </>
             ) : (
               <div className="sk-dim sk-empty">セッションを選択してください</div>
             ))}
