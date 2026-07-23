@@ -1,0 +1,130 @@
+import { existsSync, readFileSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { serve } from "@hono/node-server";
+import { Hono } from "hono";
+import { WebSocketServer, WebSocket } from "ws";
+import type { RunEvent, RunState } from "@skynet/shared";
+import { listRuns, loadEvents, loadState } from "../engine/store.js";
+import { RunWatcher } from "./watcher.js";
+
+const MIME_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".json": "application/json",
+  ".map": "application/json",
+  ".ico": "image/x-icon",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+};
+
+function webDistDir(): string {
+  // Resolves to packages/web/dist both from src (tsx) and dist (built) layouts.
+  return fileURLToPath(new URL("../../../web/dist", import.meta.url));
+}
+
+type ClientMessage = { type: "subscribe"; runId: string };
+type ServerMessage =
+  | { type: "snapshot"; state: RunState; events: RunEvent[] }
+  | { type: "event"; event: RunEvent }
+  | { type: "state"; state: RunState };
+
+export function startServer(port: number): Promise<{ url: string; close: () => void }> {
+  const app = new Hono();
+  const subscribers = new Map<string, Set<WebSocket>>();
+
+  const watcher = new RunWatcher({
+    onEvents: (runId, events) => {
+      const clients = subscribers.get(runId);
+      if (!clients) return;
+      for (const event of events) {
+        broadcast(clients, { type: "event", event });
+      }
+    },
+    onState: (runId, state) => {
+      const clients = subscribers.get(runId);
+      if (clients) broadcast(clients, { type: "state", state });
+    },
+  });
+  watcher.start();
+
+  app.get("/api/runs", (c) => c.json(listRuns()));
+  app.get("/api/runs/:id", (c) => {
+    try {
+      const runId = c.req.param("id");
+      return c.json({ state: loadState(runId), events: loadEvents(runId) });
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 404);
+    }
+  });
+
+  const dist = webDistDir();
+  app.get("*", (c) => {
+    if (!existsSync(dist)) {
+      return c.text("web UI is not built yet — run: pnpm --filter @skynet/web build", 503);
+    }
+    const requested = normalize(new URL(c.req.url).pathname).replace(/^\/+/, "");
+    const candidate = join(dist, requested);
+    const file = requested !== "" && !requested.includes("..") && existsSync(candidate) && extname(candidate) !== ""
+      ? candidate
+      : join(dist, "index.html");
+    const body = readFileSync(file);
+    return c.body(body, 200, {
+      "content-type": MIME_TYPES[extname(file)] ?? "application/octet-stream",
+    });
+  });
+
+  return new Promise((resolvePromise) => {
+    const server = serve({ fetch: app.fetch, port }, () => {
+      const url = `http://localhost:${port}`;
+      resolvePromise({
+        url,
+        close: () => {
+          watcher.stop();
+          wss.close();
+          server.close();
+        },
+      });
+    });
+
+    const wss = new WebSocketServer({ server: server as import("node:http").Server, path: "/ws" });
+    wss.on("connection", (socket) => {
+      let subscribedRunId: string | undefined;
+      socket.on("message", (data) => {
+        try {
+          const message = JSON.parse(String(data)) as ClientMessage;
+          if (message.type !== "subscribe") return;
+          if (subscribedRunId) subscribers.get(subscribedRunId)?.delete(socket);
+          subscribedRunId = message.runId;
+
+          const state = loadState(message.runId);
+          const events = loadEvents(message.runId);
+          watcher.markCaughtUp(message.runId);
+          send(socket, { type: "snapshot", state, events });
+
+          let set = subscribers.get(message.runId);
+          if (!set) {
+            set = new Set();
+            subscribers.set(message.runId, set);
+          }
+          set.add(socket);
+        } catch {
+          // ignore malformed client messages
+        }
+      });
+      socket.on("close", () => {
+        if (subscribedRunId) subscribers.get(subscribedRunId)?.delete(socket);
+      });
+    });
+  });
+}
+
+function send(socket: WebSocket, message: ServerMessage): void {
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+}
+
+function broadcast(clients: Set<WebSocket>, message: ServerMessage): void {
+  for (const client of clients) send(client, message);
+}
