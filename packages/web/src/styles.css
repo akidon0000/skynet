@@ -43,6 +43,37 @@ body {
   letter-spacing: 0.5px;
 }
 
+.sk-version {
+  font-size: 11px;
+  color: var(--dim);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.sk-conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--red);
+}
+
+.sk-conn-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.sk-conn-on {
+  color: var(--green);
+}
+
+.sk-conn-on .sk-conn-dot {
+  background: var(--green);
+}
+
 .sk-header-task {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -342,4 +373,126 @@ body {
   border: none;
   width: 7px;
   height: 7px;
+}
+
+/* --- sidebar tabs --- */
+.sk-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 2px;
+  margin: 2px 0 8px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+
+.sk-tab {
+  flex: 1;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dim);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sk-tab-active {
+  background: var(--panel-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* --- Claude Code session feed --- */
+.sk-claude-scroll {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.sk-claude-feed {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 16px 20px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sk-claude-truncated {
+  text-align: center;
+  font-size: 12px;
+  padding: 4px;
+}
+
+.sk-ce {
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--panel);
+}
+
+.sk-ce-body {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  font-family: inherit;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.sk-ce-user {
+  border-left: 3px solid var(--accent);
+  background: var(--panel-2);
+}
+
+.sk-ce-tag {
+  font-size: 11px;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.sk-ce-thinking {
+  color: var(--dim);
+}
+
+.sk-ce-thinking summary {
+  cursor: pointer;
+  font-size: 11px;
+  user-select: none;
+}
+
+.sk-ce-thinking .sk-ce-body {
+  margin-top: 6px;
+  font-style: italic;
+  font-size: 12px;
+}
+
+.sk-ce-tool {
+  font-size: 12px;
+  font-family: ui-monospace, "SF Mono", monospace;
+  color: var(--accent);
+  padding: 2px 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sk-ce-meta {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--dim);
+  padding: 6px 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.sk-ce-model {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+
+.sk-ce-side {
+  margin-left: 24px;
+  opacity: 0.75;
 }

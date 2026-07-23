@@ -45,7 +45,7 @@ node packages/cli/dist/index.js --help   # または npm link で `skynet` を�
 |---|---|
 | `skynet init` | サンプルワークフロー `skynet-one.workflow.yaml` を生成 |
 | `skynet run <workflow> "<task>"` | ワークフローを実行（`--model` で既定モデル上書き） |
-| `skynet ui` | ライブグラフの Web UI を起動（http://localhost:4200） |
+| `skynet ui` | Web UI を起動（http://localhost:4200）— ライブグラフ + Claude Code セッションビューア |
 | `skynet runs` | run 一覧を表示 |
 | `skynet resume <runId>` | 中断した run をチェックポイントから再開 |
 
@@ -61,6 +61,23 @@ run の進行（ノードの実行中 / PASS / FAIL、ループ回数、ツー�
 **複数セッション対応**: 複数のターミナルや Claude Code セッションが同時に `skynet run` /
 `skynet ui` を実行してよい。run は互いに独立で、UI は全セッションの run をまとめて表示する。
 `skynet ui` は既にサーバが起動していればそれを共有する（二重起動しない）。
+
+## Claude Code セッションのライブ表示（ゼロ設定）
+
+skynet ui はワークフロー run に加えて、**ローカルで動いている Claude Code の全セッション**を可視化する。
+hooks などの設定は一切不要 — Claude Code が常時書き出す transcript
+（`~/.claude/projects/<project>/<session>.jsonl`）を fs.watch で tail して表示する。
+
+| 場所 | 表示内容 |
+|---|---|
+| サイドバー「Claude Code」タブ | セッション一覧（タイトル・プロジェクト・active/idle・累計コスト） |
+| メインペイン | 会話フィード — プロンプト / 💭 thinking / 🔧 ツール実行 / 応答本文 |
+| メタ行・ヘッダ | API 呼び出しごと＆セッション累計のモデル・トークン数・推定コスト |
+
+複数の Claude Code セッションが同時に動いていても、サイドバーで切り替えてライブで追える。
+コストは transcript の usage × モデル料金表から算出し、同一 API 応答の重複行は
+`message.id` で排除して集計する。料金表にないモデルは `$–` と表示しトークン数のみ出す。
+対象は直近30日に更新されたセッション、フィードは各セッション直近1000エントリ。
 
 ## ワークフロー定義
 

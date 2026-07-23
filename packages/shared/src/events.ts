@@ -111,7 +111,10 @@ export const MODEL_PRICING: Record<
 };
 
 export function estimateCostUsd(model: string, usage: Omit<NodeUsage, "costUsd">): number {
-  const pricing = MODEL_PRICING[model];
+  // 日付サフィックス付き model id（claude-haiku-4-5-20251001 等）は前方一致で解決。
+  const pricing =
+    MODEL_PRICING[model] ??
+    Object.entries(MODEL_PRICING).find(([key]) => model.startsWith(key))?.[1];
   if (!pricing) return 0;
   return (
     (usage.inputTokens * pricing.input +

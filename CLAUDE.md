@@ -29,6 +29,10 @@ pnpm --filter @skynet/cli dev           # tsx で CLI を直接実行
 - fan-out は遷移 `to: [a, b]`、join は「全トークンが同一 join に到着」で合流
 - `skynet ui` は冪等: `/api/health` で既存の skynet サーバを検出したら再利用する
   （複数の Claude Code セッションが同時に ui を叩いても衝突しない）
+- Claude Code セッション表示はゼロ設定: `~/.claude/projects/*/*.jsonl`（Claude Code の
+  transcript）を `ClaudeStore`（`packages/cli/src/claude/store.ts`）が fs.watch + 増分パース。
+  usage は `message.id` で重複排除（同一 API 応答が content ブロックごとに複数行になるため）。
+  対象は直近30日、エントリは各セッション直近1000件
 - ワークフロー YAML 内でシェルコマンドに `{...}` を含める場合はブロックスカラー（`|`）必須
 
 ## ロードマップ

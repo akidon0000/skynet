@@ -4,7 +4,14 @@ import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { WebSocketServer, WebSocket } from "ws";
-import type { RunEvent, RunState } from "@skynet/shared";
+import type {
+  ClaudeEntry,
+  ClaudeSessionDetail,
+  ClaudeSessionSummary,
+  RunEvent,
+  RunState,
+} from "@skynet/shared";
+import { ClaudeStore } from "../claude/store.js";
 import { listRuns, loadEvents, loadState } from "../engine/store.js";
 import { SKYNET_VERSION } from "../version.js";
 import { RunWatcher } from "./watcher.js";
@@ -38,15 +45,32 @@ export async function isSkynetServer(url: string): Promise<boolean> {
   }
 }
 
-type ClientMessage = { type: "subscribe"; runId: string };
+type ClientMessage =
+  | { type: "subscribe"; runId: string }
+  | { type: "subscribeClaude"; sessionId: string };
 type ServerMessage =
   | { type: "snapshot"; state: RunState; events: RunEvent[] }
   | { type: "event"; event: RunEvent }
-  | { type: "state"; state: RunState };
+  | { type: "state"; state: RunState }
+  | { type: "claudeSnapshot"; detail: ClaudeSessionDetail }
+  | {
+      type: "claudeUpdate";
+      sessionId: string;
+      entries: ClaudeEntry[];
+      summary: ClaudeSessionSummary;
+    };
 
 export function startServer(port: number): Promise<{ url: string; close: () => void }> {
   const app = new Hono();
   const subscribers = new Map<string, Set<WebSocket>>();
+  const claudeSubscribers = new Map<string, Set<WebSocket>>();
+
+  const claudeStore = new ClaudeStore();
+  claudeStore.start();
+  claudeStore.onChange((sessionId, entries, summary) => {
+    const clients = claudeSubscribers.get(sessionId);
+    if (clients) broadcast(clients, { type: "claudeUpdate", sessionId, entries, summary });
+  });
 
   const watcher = new RunWatcher({
     onEvents: (runId, events) => {
@@ -68,6 +92,7 @@ export function startServer(port: number): Promise<{ url: string; close: () => v
   app.get("/api/health", (c) => c.json({ app: "skynet", version: SKYNET_VERSION }));
 
   app.get("/api/runs", (c) => c.json(listRuns()));
+  app.get("/api/claude/sessions", async (c) => c.json(await claudeStore.list()));
   app.get("/api/runs/:id", (c) => {
     try {
       const runId = c.req.param("id");
@@ -100,6 +125,7 @@ export function startServer(port: number): Promise<{ url: string; close: () => v
         url,
         close: () => {
           watcher.stop();
+          claudeStore.stop();
           wss.close();
           server.close();
         },
@@ -125,33 +151,51 @@ export function startServer(port: number): Promise<{ url: string; close: () => v
     wss.on("error", () => {});
     wss.on("connection", (socket) => {
       let subscribedRunId: string | undefined;
+      let subscribedClaudeId: string | undefined;
       socket.on("message", (data) => {
-        try {
-          const message = JSON.parse(String(data)) as ClientMessage;
-          if (message.type !== "subscribe") return;
-          if (subscribedRunId) subscribers.get(subscribedRunId)?.delete(socket);
-          subscribedRunId = message.runId;
+        void (async () => {
+          try {
+            const message = JSON.parse(String(data)) as ClientMessage;
+            if (message.type === "subscribe") {
+              if (subscribedRunId) subscribers.get(subscribedRunId)?.delete(socket);
+              subscribedRunId = message.runId;
 
-          const state = loadState(message.runId);
-          const events = loadEvents(message.runId);
-          watcher.markCaughtUp(message.runId);
-          send(socket, { type: "snapshot", state, events });
+              const state = loadState(message.runId);
+              const events = loadEvents(message.runId);
+              watcher.markCaughtUp(message.runId);
+              send(socket, { type: "snapshot", state, events });
 
-          let set = subscribers.get(message.runId);
-          if (!set) {
-            set = new Set();
-            subscribers.set(message.runId, set);
+              addTo(subscribers, message.runId, socket);
+            } else if (message.type === "subscribeClaude") {
+              if (subscribedClaudeId) claudeSubscribers.get(subscribedClaudeId)?.delete(socket);
+              subscribedClaudeId = message.sessionId;
+
+              const detail = await claudeStore.detail(message.sessionId);
+              if (!detail) return;
+              send(socket, { type: "claudeSnapshot", detail });
+
+              addTo(claudeSubscribers, message.sessionId, socket);
+            }
+          } catch {
+            // ignore malformed client messages
           }
-          set.add(socket);
-        } catch {
-          // ignore malformed client messages
-        }
+        })();
       });
       socket.on("close", () => {
         if (subscribedRunId) subscribers.get(subscribedRunId)?.delete(socket);
+        if (subscribedClaudeId) claudeSubscribers.get(subscribedClaudeId)?.delete(socket);
       });
     });
   });
+}
+
+function addTo(map: Map<string, Set<WebSocket>>, key: string, socket: WebSocket): void {
+  let set = map.get(key);
+  if (!set) {
+    set = new Set();
+    map.set(key, set);
+  }
+  set.add(socket);
 }
 
 function send(socket: WebSocket, message: ServerMessage): void {
