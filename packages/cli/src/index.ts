@@ -6,13 +6,14 @@ import { runCommand } from "./commands/run.js";
 import { resumeCommand } from "./commands/resume.js";
 import { uiCommand } from "./commands/ui.js";
 import { listRuns } from "./engine/store.js";
+import { SKYNET_VERSION } from "./version.js";
 
 const program = new Command();
 
 program
   .name("skynet")
   .description("Graph engineering CLI — AI エージェントの動きをグラフで把握する")
-  .version("0.1.0");
+  .version(SKYNET_VERSION);
 
 program
   .command("init")

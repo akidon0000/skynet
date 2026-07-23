@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { WebSocketServer, WebSocket } from "ws";
 import type { RunEvent, RunState } from "@skynet/shared";
 import { listRuns, loadEvents, loadState } from "../engine/store.js";
+import { SKYNET_VERSION } from "../version.js";
 import { RunWatcher } from "./watcher.js";
 
 const MIME_TYPES: Record<string, string> = {
@@ -23,6 +24,18 @@ const MIME_TYPES: Record<string, string> = {
 function webDistDir(): string {
   // Resolves to packages/web/dist both from src (tsx) and dist (built) layouts.
   return fileURLToPath(new URL("../../../web/dist", import.meta.url));
+}
+
+/** True when the URL answers as a skynet UI server (any version). */
+export async function isSkynetServer(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1500) });
+    if (!res.ok) return false;
+    const body = (await res.json()) as { app?: string };
+    return body.app === "skynet";
+  } catch {
+    return false;
+  }
 }
 
 type ClientMessage = { type: "subscribe"; runId: string };
@@ -49,6 +62,10 @@ export function startServer(port: number): Promise<{ url: string; close: () => v
     },
   });
   watcher.start();
+
+  // Identifies this process as a skynet UI server so a second `skynet ui`
+  // (e.g. from another Claude Code session) can reuse it instead of failing.
+  app.get("/api/health", (c) => c.json({ app: "skynet", version: SKYNET_VERSION }));
 
   app.get("/api/runs", (c) => c.json(listRuns()));
   app.get("/api/runs/:id", (c) => {
